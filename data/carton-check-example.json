@@ -1,0 +1,17 @@
+{
+  "order_no": "DEMO-ORDER-001",
+  "cartons": [
+    {"carton_no": "C-001", "batch_no": "B-2602", "possible_plates": ["PLATE-M", "PLATE-EM"]},
+    {"carton_no": "C-002", "batch_no": "B-2602", "possible_plates": ["PLATE-M"]},
+    {"carton_no": "C-003", "batch_no": "B-2603", "possible_plates": ["PLATE-EM", "PLATE-M"]},
+    {"carton_no": "C-004", "batch_no": "B-2603", "possible_plates": ["PLATE-EM"]},
+    {"carton_no": "C-005", "batch_no": "B-2601", "possible_plates": ["PLATE-M", "PLATE-0"]},
+    {"carton_no": "C-006", "batch_no": "B-2604", "possible_plates": ["PLATE-0"]},
+    {"carton_no": "C-007", "batch_no": "B-2603", "possible_plates": ["PLATE-M"]}
+  ],
+  "plates": [
+    {"plate_no": "PLATE-M", "carton_count": 3, "printed_allergens": ["MILK"]},
+    {"plate_no": "PLATE-EM", "carton_count": 2, "printed_allergens": ["EGG", "MILK"]},
+    {"plate_no": "PLATE-0", "carton_count": 2, "printed_allergens": []}
+  ]
+}

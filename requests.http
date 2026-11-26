@@ -79,3 +79,67 @@ GET {{baseUrl}}/api/versions
 
 ### 11. REST 风格撤回的等价写法（若已执行第 8 步，这条会因 already_withdrawn/版号变化而冲突）
 DELETE {{baseUrl}}/api/acceptances/15?expected_version=2&reason=demo
+
+### =====================================================================
+### 12. 外箱贴版核对（新增）：整单箱数匹配 + 逐箱可成立印版/漏项 + 必漏/排除/待查
+###     不依赖请求版号，始终读取“同一现行发布版”的应标项与版号；
+###     核对期间仍可照常补撤验收。单次最多 120 箱、12 个印版。
+###     下面这单基于 seed 版 1（跑完上面的补录+撤回后数据等价，版号为 3）：
+###       C-007 必漏（PLATE-M 对 B-2603 漏 EGG）
+###       C-003 待查（PLATE-EM 完整 / PLATE-M 漏 EGG）
+###       其余 5 箱排除；C-005 的 PLATE-M 候选被整单箱数约束排除，仅 PLATE-0 成立。
+### =====================================================================
+
+POST {{baseUrl}}/api/carton-plate-checks
+Content-Type: application/json
+
+{
+  "order_no": "DEMO-ORDER-001",
+  "cartons": [
+    {"carton_no": "C-001", "batch_no": "B-2602", "possible_plates": ["PLATE-M", "PLATE-EM"]},
+    {"carton_no": "C-002", "batch_no": "B-2602", "possible_plates": ["PLATE-M"]},
+    {"carton_no": "C-003", "batch_no": "B-2603", "possible_plates": ["PLATE-EM", "PLATE-M"]},
+    {"carton_no": "C-004", "batch_no": "B-2603", "possible_plates": ["PLATE-EM"]},
+    {"carton_no": "C-005", "batch_no": "B-2601", "possible_plates": ["PLATE-M", "PLATE-0"]},
+    {"carton_no": "C-006", "batch_no": "B-2604", "possible_plates": ["PLATE-0"]},
+    {"carton_no": "C-007", "batch_no": "B-2603", "possible_plates": ["PLATE-M"]}
+  ],
+  "plates": [
+    {"plate_no": "PLATE-M", "carton_count": 3, "printed_allergens": ["MILK"]},
+    {"plate_no": "PLATE-EM", "carton_count": 2, "printed_allergens": ["EGG", "MILK"]},
+    {"plate_no": "PLATE-0", "carton_count": 2, "printed_allergens": []}
+  ]
+}
+
+### 12b. 同一单的 curl 文件版（仓库内 data/carton-check-example.json）：
+###   curl -s -X POST http://localhost:8000/api/carton-plate-checks \
+###     -H 'Content-Type: application/json' --data @data/carton-check-example.json
+
+### 12c. 在线获取这单示例：
+GET {{baseUrl}}/api/carton-plate-checks/example
+
+### 13. 未知批号：只回原因、不出逐箱结论（HTTP 200，status=uncheckable）
+POST {{baseUrl}}/api/carton-plate-checks
+Content-Type: application/json
+
+{
+  "cartons": [
+    {"carton_no": "X-1", "batch_no": "B-UNKNOWN", "possible_plates": ["P1"]}
+  ],
+  "plates": [
+    {"plate_no": "P1", "carton_count": 1, "printed_allergens": []}
+  ]
+}
+
+### 14. 中文键名/过敏原别名同样可识别（“乳”解析为 MILK）；路径别名 /api/check 也可用
+POST {{baseUrl}}/api/check
+Content-Type: application/json
+
+{
+  "外箱": [
+    {"箱号": "Z-1", "成品批号": "B-2603", "可能贴用的印版": ["乳版"]}
+  ],
+  "印版": [
+    {"印版号": "乳版", "箱数": 1, "过敏原代码": ["乳"]}
+  ]
+}

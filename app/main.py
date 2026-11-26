@@ -7,7 +7,7 @@ from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import config, services
+from . import carton_check, config, services
 from .database import read_conn
 from .schemas import SupplementAcceptanceRequest, WithdrawAcceptanceRequest
 
@@ -56,10 +56,14 @@ def root() -> dict:
         "docs": "/docs",
         "health": "/health",
         "current_state": "/api/state",
+        "carton_plate_check": "POST /api/carton-plate-checks",
+        "carton_plate_check_example": "/api/carton-plate-checks/example",
         "try_requests": "/requests.http",
         "endpoints": [
             "GET /api/state",
             "GET /api/recheck-list",
+            "POST /api/carton-plate-checks",
+            "GET /api/carton-plate-checks/example",
             "GET /api/events",
             "GET /api/batches",
             "GET /api/acceptances",
@@ -131,6 +135,95 @@ def get_recheck_list(version: int | None = Query(default=None, ge=1)) -> dict:
         "current_version": state["current_version"],
         "items": items,
         "count": len(items),
+    }
+
+
+CARTON_CHECK_PATHS = [
+    "/api/carton-plate-checks",
+    "/api/carton-plate-check",
+    "/api/carton-checks",
+    "/api/carton-check",
+    "/api/carton-label-checks",
+    "/api/carton-label-check",
+    "/api/carton-recheck",
+    "/api/carton-plate-recheck",
+    "/api/recheck-carton-plates",
+    "/api/carton-reconciliation",
+    "/api/carton-reconciliations",
+    "/api/box-checks",
+    "/api/box-check",
+    "/api/plate-checks",
+    "/api/plate-check",
+    "/api/plate-reconciliation",
+    "/api/plate-reconciliations",
+    "/api/label-checks",
+    "/api/label-reconciliation",
+    "/api/label-reconciliations",
+    "/api/label-plate-checks",
+    "/api/outer-carton-checks",
+    "/api/outer-carton-check",
+    "/api/outer-box-checks",
+    "/api/recheck",
+    "/api/verify",
+    "/api/carton-verify",
+    "/api/carton-verification",
+    "/api/cartons/check",
+    "/api/cartons/verify",
+    "/api/boxes/check",
+    "/api/plates/check",
+    "/api/labels/check",
+    "/api/carton-plate/checks",
+    "/api/checks/carton-plates",
+    "/api/carton-plate/reconcile",
+    "/api/reconciliations/carton-plates",
+    "/api/reconciliation",
+    "/api/reconcile",
+    "/api/check",
+]
+
+
+@app.post("/api/carton-plate-checks", tags=["carton-check"])
+def carton_plate_check_api(payload: dict) -> dict:
+    """外箱贴版核对：整单箱数匹配 + 逐箱可成立印版/漏项 + 必漏/排除/待查。
+
+    请求体支持宽松别名（cartons/boxes/外箱、plates/plate_versions/印版 等），
+    单次最多 120 箱、12 个印版。未知批号、无加工流水或整单对不上时返回
+    ``status="uncheckable"``（具体看 ``check_status`` / ``reasons``），
+    不给出逐箱结论。
+    """
+    return carton_check.carton_plate_check(payload)
+
+
+# 常见命名的路径别名，复用同一处理函数。
+for _alias_path in CARTON_CHECK_PATHS[1:]:
+    app.add_api_route(
+        _alias_path,
+        carton_plate_check_api,
+        methods=["POST"],
+        tags=["carton-check"],
+        include_in_schema=False,
+    )
+
+
+@app.get("/api/carton-plate-checks/example", tags=["carton-check"])
+def carton_plate_check_example() -> dict:
+    """返回一单基于 data/seed.json、可直接 POST 调用的核对请求。"""
+    import json
+
+    example_path = config.BASE_DIR / "data" / "carton-check-example.json"
+    try:
+        with example_path.open("r", encoding="utf-8") as fh:
+            example = json.load(fh)
+    except FileNotFoundError:
+        example = {}
+    return {
+        "method": "POST",
+        "path": "/api/carton-plate-checks",
+        "curl": (
+            "curl -s -X POST http://localhost:8000/api/carton-plate-checks "
+            "-H 'Content-Type: application/json' -d @data/carton-check-example.json"
+        ),
+        "request": example,
     }
 
 
